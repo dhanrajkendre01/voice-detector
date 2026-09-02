@@ -1,0 +1,10 @@
+import requests
+
+url = "http://127.0.0.1:8000/detect"
+
+with open("demo.wav", "rb") as audio:
+    files = {"file": audio}
+    response = requests.post(url, files=files)
+
+print("Status:", response.status_code)
+print("Result:", response.text)
