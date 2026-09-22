@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0D1117">
+<meta name="color-scheme" content="dark">
+<title>Voice check</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#127897;</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --ink: #0D1117;
+    --line: #232C3A;
+    --paper: #ECEFF5;
+    --dim: #838DA0;
+    --signal: #5EEAD4;
+    --human: #4ADE80;
+    --synth: #FF8266;
+    --font-display: 'Space Grotesk', -apple-system, 'Segoe UI', sans-serif;
+    --font-body: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-body);
+    line-height: 1.55;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 48px 24px 40px;
+  }
+  main { width: 100%; max-width: 440px; }
+
+  .mark { display: flex; align-items: flex-end; gap: 3px; height: 18px; margin-bottom: 18px; }
+  .mark span { width: 4px; background: var(--signal); border-radius: 1px; display: block; }
+  .mark span:nth-child(1) { height: 60%; }
+  .mark span:nth-child(2) { height: 100%; }
+  .mark span:nth-child(3) { height: 40%; }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: 2.1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 12px;
+  }
+  .intro { color: var(--dim); margin: 0 0 40px; max-width: 38ch; }
+
+  form { margin: 0; }
+
+  .hero {
+    display: block;
+    cursor: pointer;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 28px 0 20px;
+  }
+  .hero input { position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden; }
+  .hero:focus-within { outline: 2px solid var(--signal); outline-offset: 6px; }
+
+  .waveWrap { position: relative; overflow: hidden; border-radius: 3px; }
+  .wave {
+    --bar-color: var(--signal);
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 100px;
+  }
+  .wave .bar {
+    flex: 1 1 0;
+    min-width: 2px;
+    height: 100%;
+    background: var(--bar-color);
+    border-radius: 2px 2px 0 0;
+    transform: scaleY(.06);
+    transform-origin: bottom;
+    transition: transform .55s cubic-bezier(.22,.8,.25,1), background-color .5s ease;
+  }
+  @keyframes breathe {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(1.05); }
+  }
+  .wave.idle { animation: breathe 4.2s ease-in-out infinite; }
+
+  .sweep {
+    position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 32%, rgba(94,234,212,.4) 48%, rgba(94,234,212,.65) 50%, rgba(94,234,212,.4) 52%, transparent 68%);
+    transform: translateX(-120%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .waveWrap.scanning .sweep { opacity: 1; animation: sweep 1.15s linear infinite; }
+  .waveWrap.scanning .wave .bar { opacity: .6; }
+  @keyframes sweep {
+    from { transform: translateX(-120%); }
+    to { transform: translateX(120%); }
+  }
+
+  .hint { margin: 16px 0 0; font-size: .95rem; }
+  .format { margin: 2px 0 0; font-size: .8125rem; color: var(--dim); }
+
+  button {
+    display: block;
+    width: 100%;
+    margin-top: 24px;
+    padding: 15px;
+    font: 600 1rem var(--font-body);
+    color: var(--ink);
+    background: var(--signal);
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+
+  .result { margin-top: 36px; }
+  .verdict {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin: 0 0 6px;
+  }
+  .verdict.real { color: var(--human); }
+  .verdict.fake { color: var(--synth); }
+  .verdict.error { color: var(--dim); font-family: var(--font-body); font-weight: 600; font-size: 1.05rem; }
+
+  .score { display: flex; align-items: baseline; gap: 6px; margin: 0; }
+  .score .num {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .score .pct { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; }
+  .score .word { color: var(--dim); font-size: .95rem; margin-left: 2px; }
+  .result.real .num, .result.real .pct { color: var(--human); }
+  .result.fake .num, .result.fake .pct { color: var(--synth); }
+
+  pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: #131A24;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 14px;
+    font-size: .8125rem;
+    color: var(--paper);
+  }
+
+  .foot { margin-top: 56px; font-size: .8125rem; color: var(--dim); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wave.idle { animation: none; }
+    .waveWrap.scanning .sweep { animation: none; opacity: .5; }
+    .wave .bar { transition: background-color .3s ease; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h1>Voice check</h1>
+    <p class="intro">Upload a recording and find out whether it's a real human voice or one generated by AI.</p>
+  </header>
+
+  <form id="form">
+    <label class="hero" id="picker">
+      <input id="file" type="file" name="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac">
+      <div class="waveWrap" id="waveWrap">
+        <div class="wave idle" id="wave" aria-hidden="true"></div>
+        <div class="sweep" aria-hidden="true"></div>
+      </div>
+      <p class="hint" id="hint">Tap to choose a recording</p>
+      <p class="format">WAV, MP3, M4A or AAC</p>
+    </label>
+
+    <button id="go" type="submit" disabled>Analyze recording</button>
+  </form>
+
+  <div id="result" class="result" hidden aria-live="polite">
+    <p id="verdict" class="verdict"></p>
+    <p id="score" class="score" hidden>
+      <span class="num" id="scoreNum"></span><span class="pct">%</span>
+      <span class="word">confidence</span>
+    </p>
+  </div>
+
+  <p class="foot">This is a prototype model. Treat results as a signal, not certainty.</p>
+</main>
+
+<script>
+(function () {
+  var BAR_COUNT = 48;
+  var waveEl = document.getElementById('wave');
+  var waveWrap = document.getElementById('waveWrap');
+  var fileInput = document.getElementById('file');
+  var hint = document.getElementById('hint');
+  var go = document.getElementById('go');
+  var form = document.getElementById('form');
+  var resultEl = document.getElementById('result');
+  var verdictEl = document.getElementById('verdict');
+  var scoreEl = document.getElementById('score');
+  var scoreNumEl = document.getElementById('scoreNum');
+  var mode = 'empty';
+
+  var bars = [];
+  for (var i = 0; i < BAR_COUNT; i++) {
+    var b = document.createElement('div');
+    b.className = 'bar';
+    waveEl.appendChild(b);
+    bars.push(b);
+  }
+
+  function idlePattern() {
+    var out = [];
+    for (var i = 0; i < BAR_COUNT; i++) {
+      out.push(0.16 + Math.abs(Math.sin(i * 0.45)) * 0.2);
+    }
+    return out;
+  }
+
+  function setBars(values) {
+    for (var i = 0; i < bars.length; i++) {
+      bars[i].style.transform = 'scaleY(' + (values[i] || 0.04) + ')';
+    }
+  }
+  setBars(idlePattern());
+
+  function setMode(next) {
+    mode = next;
+    if (next === 'empty') { go.disabled = true; go.textContent = 'Analyze recording'; }
+    if (next === 'ready') { go.disabled = false; go.textContent = 'Analyze recording'; }
+    if (next === 'loading') { go.disabled = true; go.textContent = 'Analyzing…'; }
+    if (next === 'done') { go.disabled = false; go.textContent = 'Check another recording'; }
+    if (next === 'error') { go.disabled = false; go.textContent = 'Try again'; }
+  }
+  setMode('empty');
+
+  async function computeWaveform(file) {
+    var ctx = null;
+    try {
+      var buf = await file.arrayBuffer();
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      ctx = new Ctx();
+      if (ctx.state === 'suspended') { await ctx.resume(); }
+      var audioBuf = await ctx.decodeAudioData(buf);
+      var data = audioBuf.getChannelData(0);
+      var blockSize = Math.max(1, Math.floor(data.length / BAR_COUNT));
+      var values = [];
+      for (var i = 0; i < BAR_COUNT; i++) {
+        var sum = 0, count = 0;
+        var start = i * blockSize;
+        for (var j = start; j < start + blockSize && j < data.length; j++) {
+          sum += Math.abs(data[j]);
+          count++;
+        }
+        values.push(count ? sum / count : 0);
+      }
+      var max = Math.max.apply(null, values.concat([0.0001]));
+      return values.map(function (v) { return Math.max(0.04, v / max); });
+    } catch (e) {
+      return null;
+    } finally {
+      if (ctx) { try { ctx.close(); } catch (e2) {} }
+    }
+  }
+
+  function readResult(d) {
+    var item = null;
+    if (Array.isArray(d)) {
+      item = d.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); })[0];
+    } else if (d && Array.isArray(d.result)) {
+      item = d.result.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); })[0];
+    } else if (d) {
+      item = { label: d.label || d.prediction || d.result, score: d.score !== undefined ? d.score : d.confidence };
+    }
+    if (!item || item.label === undefined || item.label === null) return null;
+    return { label: String(item.label).toLowerCase(), score: item.score };
+  }
+
+  function clearPre() {
+    var existingPre = resultEl.querySelector('pre');
+    if (existingPre) existingPre.remove();
+  }
+
+  function showRaw(d) {
+    clearPre();
+    resultEl.hidden = false;
+    resultEl.className = 'result';
+    verdictEl.className = 'verdict error';
+    verdictEl.textContent = "Got a response, but couldn't read it as a verdict:";
+    scoreEl.hidden = true;
+    var pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(d, null, 2);
+    resultEl.appendChild(pre);
+  }
+
+  function showVerdict(d) {
+    clearPre();
+    var r = readResult(d);
+    if (!r) { showRaw(d); return; }
+    var fake = /fake|spoof|synthetic|deepfake|^ai/.test(r.label);
+    resultEl.hidden = false;
+    resultEl.className = 'result ' + (fake ? 'fake' : 'real');
+    verdictEl.className = 'verdict ' + (fake ? 'fake' : 'real');
+    verdictEl.textContent = fake ? 'Likely AI-generated' : 'Likely a real voice';
+    waveEl.style.setProperty('--bar-color', fake ? 'var(--synth)' : 'var(--human)');
+    if (typeof r.score === 'number') {
+      var pct = Math.round(r.score <= 1 ? r.score * 100 : r.score);
+      scoreNumEl.textContent = pct;
+      scoreEl.hidden = false;
+    } else {
+      scoreEl.hidden = true;
+    }
+  }
+
+  function showError() {
+    clearPre();
+    resultEl.hidden = false;
+    resultEl.className = 'result';
+    verdictEl.className = 'verdict error';
+    verdictEl.textContent = 'Could not check this file. Try a WAV or MP3 recording, or try again.';
+    scoreEl.hidden = true;
+    waveEl.style.setProperty('--bar-color', 'var(--dim)');
+  }
+
+  async function runAnalysis(file) {
+    setMode('loading');
+    waveWrap.classList.add('scanning');
+    var body = new FormData();
+    body.append('file', file);
+    try {
+      var res = await fetch('/detect', { method: 'POST', body: body });
+      if (!res.ok) throw new Error('status ' + res.status);
+      var data = await res.json();
+      showVerdict(data);
+      setMode('done');
+    } catch (err) {
+      showError();
+      setMode('error');
+    } finally {
+      waveWrap.classList.remove('scanning');
+    }
+  }
+
+  fileInput.addEventListener('change', async function () {
+    var f = fileInput.files[0];
+    if (!f) return;
+    resultEl.hidden = true;
+    waveEl.classList.remove('idle');
+    waveEl.style.setProperty('--bar-color', 'var(--signal)');
+    hint.textContent = f.name;
+    setMode('ready');
+    var values = await computeWaveform(f);
+    setBars(values || idlePattern());
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (mode === 'done') { fileInput.click(); return; }
+    var f = fileInput.files[0];
+    if (!f) return;
+    runAnalysis(f);
+  });
+})();
+</script>
+</body>
+</html>

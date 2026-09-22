@@ -1,4 +1,5 @@
 from fastapi import FastAPI, UploadFile
+from fastapi.responses import FileResponse
 from transformers import pipeline
 import shutil
 import os
@@ -9,6 +10,9 @@ import torch
 torch.set_num_threads(1)
 
 app = FastAPI()
+@app.get("/")
+def home():
+    return FileResponse("index.html")
 
 detector = pipeline(
     "audio-classification",
